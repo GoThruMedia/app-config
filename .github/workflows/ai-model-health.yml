@@ -1,0 +1,42 @@
+name: AI model health
+
+# Daily check that the models listed in photo-studio/ai-models.json still exist and are not
+# scheduled for shutdown. Needs two repository secrets (dedicated keys, list-models only):
+# HEALTH_GOOGLE_API_KEY and HEALTH_OPENAI_API_KEY. A failed run opens (or updates) an issue.
+on:
+  schedule:
+    - cron: '17 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check models
+        shell: bash
+        env:
+          HEALTH_GOOGLE_API_KEY: ${{ secrets.HEALTH_GOOGLE_API_KEY }}
+          HEALTH_OPENAI_API_KEY: ${{ secrets.HEALTH_OPENAI_API_KEY }}
+        run: node scripts/ai-model-health.mjs | tee findings.txt
+      - name: Open or update the alert issue
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          body="$(printf 'The daily AI model check failed.\n\n```\n%s\n```\n\nRun: %s/%s/actions/runs/%s' "$(cat findings.txt 2>/dev/null || echo 'no findings file (the job failed before the check ran)')" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")"
+          gh label create ai-model-health --color B60205 --description "AI model health check" 2>/dev/null || true
+          existing="$(gh issue list --state open --label ai-model-health --json number --jq '.[0].number')"
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "AI model health check failed" --label ai-model-health --body "$body"
+          fi
