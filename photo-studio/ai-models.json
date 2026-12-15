@@ -5,7 +5,6 @@
     "image_edit.openai": [{ "model": "gpt-image-2.6-sunburst" }],
     "analyze.google": [{ "model": "gemini-3.6-flash" }],
     "analyze.openai": [{ "model": "gpt-6.2-sol" }],
-    "video.google": [{ "model": "gemini-omni-1.2-flash" }],
-    "key_check.google": [{ "model": "gemini-4-hydrogen" }]
+    "video.google": [{ "model": "gemini-omni-1.2-flash" }]
   }
 }
